@@ -20,7 +20,7 @@ flowchart LR
   user[Customer's AI client<br/>Claude, Cursor, ...] -- MCP --> mcp[DODGate MCP server<br/>later]
   mcp -- HTTPS --> api[DODGate API<br/>SvelteKit server routes]
   web[DODGate web app<br/>SvelteKit + shadcn-svelte] --> api
-  api -- fetch item + parents --> tracker[(Tracker<br/>GitHub Issues first)]
+  api -- fetch item + parents --> tracker[(Customer's tracker)]
   api -- state + questions --> jev[JEV decisions API]
   api --> db[(Postgres)]
 ```
