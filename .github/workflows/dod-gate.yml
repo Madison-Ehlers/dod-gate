@@ -1,0 +1,26 @@
+# Runs the gate whenever an issue is opened, edited, or (re)labeled.
+name: Definition of done gate
+on:
+  issues:
+    types: [opened, edited, reopened, labeled, unlabeled]
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: dod-gate-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    # Don't re-run when the gate itself adds its own labels.
+    if: >-
+      github.event.action != 'labeled' && github.event.action != 'unlabeled' ||
+      !startsWith(github.event.label.name, 'dod:')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -1,0 +1,146 @@
+# dodgate config: what an issue must contain before an agent (or a person) starts on it.
+#
+# Each check has:
+#   id, title         name shown in the report
+#   type              section | checklist | pattern | label | llm
+#   severity          required (blocks the gate) | recommended (lowers the score only)
+#   weight            optional; defaults to 3 for required, 1 for recommended
+#   fix               what to tell the author when the check fails
+#   applies_to        optional: {labels: [...], not_labels: [...]} to run a check only on some issues
+#
+# Rule types (free, instant):
+#   section    a heading (any alias in `headings`) with at least `min_words` of content
+#   checklist  a heading with at least `min_items` list items (item_style: any | checkbox)
+#   pattern    regex `must_match` / `must_not_match`, optionally only inside `in_headings`
+#   label      issue has at least one label from `any_of`
+# Judgment type (uses Claude; needs ANTHROPIC_API_KEY):
+#   llm        `question` (+ optional `guidance`) answered pass/fail with a suggested rewrite
+
+model: claude-opus-5-5
+effort: medium          # low | medium | high: how hard the model thinks about llm checks
+pass_score: 70          # gate also needs score >= this (0-100), on top of every required check passing
+
+labels:
+  ready: "dod:ready"
+  needs_work: "dod:needs-work"
+skip_labels: ["dod:skip"]   # issues with this label are not checked (epics, discussions, ...)
+
+checks:
+  # ---- Is the work understood? -------------------------------------------
+  - id: problem
+    title: Problem statement
+    type: section
+    headings: ["Problem", "Context", "Background", "Why", "Summary", "Goal"]
+    min_words: 15
+    severity: required
+    fix: >-
+      Add a `## Problem` section: who is affected, what happens today, and why it matters now.
+
+  # ---- Is it well scoped? -------------------------------------------------
+  - id: scope
+    title: Scope
+    type: section
+    headings: ["Scope", "In scope", "Approach", "Proposed change"]
+    min_words: 10
+    severity: required
+    fix: >-
+      Add a `## Scope` section listing what this issue changes (components, endpoints, screens).
+
+  - id: out-of-scope
+    title: Out of scope
+    type: section
+    headings: ["Out of scope", "Non-goals", "Not in scope"]
+    min_words: 3
+    severity: recommended
+    fix: >-
+      Add `## Out of scope` with the nearby work this issue will NOT do, so an agent doesn't wander.
+
+  - id: well-scoped
+    title: Single, reviewable unit of work
+    type: llm
+    severity: required
+    question: >-
+      Is this one well-bounded piece of work that could ship as a single reviewable pull request,
+      with clear boundaries on what is and isn't included?
+    guidance: >-
+      Fail if it bundles several unrelated changes, says "and other improvements", leaves major design
+      decisions open, or is clearly an epic. In the suggestion, propose how to split it.
+
+  # ---- Is "done" specific and testable? ----------------------------------
+  - id: acceptance-criteria
+    title: Acceptance criteria list
+    type: checklist
+    headings: ["Acceptance criteria", "Definition of done", "Done when", "AC"]
+    min_items: 2
+    item_style: any
+    severity: required
+    fix: |-
+      Add a `## Acceptance criteria` checklist with one observable outcome per line, e.g.
+      - [ ] `POST /export` returns 202 and a job id within 500 ms
+      - [ ] The CSV contains one row per order, with the columns listed in the spec
+
+  - id: testable-criteria
+    title: Criteria are specific and testable
+    type: llm
+    severity: required
+    question: >-
+      Is every acceptance criterion specific and objectively testable, so that an engineer or an AI agent
+      could write a pass/fail check for it without asking a follow-up question?
+    guidance: >-
+      Fail if any criterion relies on unmeasurable words (fast, intuitive, robust, clean, better, works well)
+      without a number, an exact behavior, or a named example. Quote each weak criterion in `gap` and give a
+      testable rewrite for each in `suggestion`, one per line.
+
+  - id: vague-words
+    title: No vague words in acceptance criteria
+    type: pattern
+    in_headings: ["Acceptance criteria", "Definition of done", "Done when", "AC"]
+    must_not_match: >-
+      (?i)\b(etc\.?|and so on|as needed|should (just )?work|works? (well|properly|correctly|fine)|user[- ]friendly|intuitive|seamless(ly)?|robust|faster|better|improved?|cleaner|nicer|appropriate(ly)?)\b
+    severity: recommended
+    fix: >-
+      Replace each vague word with a number, an exact behavior, or an example a test can check.
+
+  - id: verification
+    title: How done will be verified
+    type: llm
+    severity: recommended
+    question: >-
+      Does the issue say how completion will be verified: which tests to add or run, commands, environments,
+      test data, or a demo/manual check with expected results?
+    guidance: >-
+      Pass if the acceptance criteria are themselves directly runnable checks. In the suggestion, propose a
+      short `## How to verify` section.
+
+  # ---- Hygiene -------------------------------------------------------------
+  - id: no-placeholders
+    title: No unresolved placeholders
+    type: pattern
+    must_not_match: '(?i)\b(TBD|TBC|TODO|FIXME)\b|\?\?\?|<fill[^>]*>'
+    severity: required
+    fix: >-
+      Resolve each placeholder, or move the open question into its own issue and link it.
+
+  - id: type-label
+    title: Issue type label
+    type: label
+    any_of: ["bug", "feature", "enhancement", "chore", "task", "refactor", "docs"]
+    severity: recommended
+    fix: Add a type label (bug, feature, chore, ...).
+
+  # ---- Only for bugs -----------------------------------------------------
+  - id: repro-steps
+    title: Steps to reproduce
+    type: checklist
+    headings: ["Steps to reproduce", "Repro", "Reproduction"]
+    min_items: 2
+    severity: required
+    applies_to: {labels: ["bug"]}
+    fix: Add `## Steps to reproduce` as a numbered list, plus `## Expected` and `## Actual` behavior.
+
+  - id: expected-actual
+    title: Expected vs actual behavior
+    type: llm
+    severity: required
+    applies_to: {labels: ["bug"]}
+    question: Does the bug report state both the expected behavior and the actual (wrong) behavior precisely?

@@ -1,0 +1,51 @@
+name: Definition of done gate
+description: Grades a GitHub issue against your .dodgate.yml and comments with what's missing.
+inputs:
+  config:
+    description: Path to the config file
+    default: .dodgate.yml
+  anthropic-api-key:
+    description: Anthropic API key for llm checks. Leave empty to run rule-based checks only.
+    default: ""
+  github-token:
+    description: Token used to comment and label
+    default: ${{ github.token }}
+  comment:
+    description: Post or update a report comment on the issue
+    default: "true"
+  label:
+    description: Set the ready / needs-work label
+    default: "true"
+  fail-on-needs-work:
+    description: Fail the workflow run when the issue doesn't pass
+    default: "false"
+outputs:
+  passed:
+    description: "true if the issue passed the gate"
+    value: ${{ steps.run.outputs.passed }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+    - id: run
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+      run: |
+        args=(check --event "$GITHUB_EVENT_PATH" --config "${{ inputs.config }}")
+        [ "${{ inputs.comment }}" = "true" ] && args+=(--comment)
+        [ "${{ inputs.label }}" = "true" ] && args+=(--label)
+        [ -z "$ANTHROPIC_API_KEY" ] && args+=(--no-llm)
+        set +e
+        dodgate "${args[@]}"
+        code=$?
+        set -e
+        if [ $code -eq 0 ]; then echo "passed=true" >> "$GITHUB_OUTPUT";
+        elif [ $code -eq 1 ]; then echo "passed=false" >> "$GITHUB_OUTPUT";
+        else exit $code; fi
+        if [ $code -eq 1 ] && [ "${{ inputs.fail-on-needs-work }}" = "true" ]; then exit 1; fi
