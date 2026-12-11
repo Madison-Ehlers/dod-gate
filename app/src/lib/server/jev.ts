@@ -39,6 +39,8 @@ const RETRYABLE = new Set([429, 529, 503]);
 export function createJevClient(opts: {
 	apiKey?: string;
 	baseUrl: string;
+	/** Endpoint under baseUrl. TypeSafe direct is /systemone; OpenRouter is /decisions. */
+	path?: string;
 	fetch?: typeof fetch;
 	maxAttempts?: number;
 	sleep?: (ms: number) => Promise<void>;
@@ -46,7 +48,8 @@ export function createJevClient(opts: {
 	const doFetch = opts.fetch ?? fetch;
 	const maxAttempts = opts.maxAttempts ?? 3;
 	const sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-	const url = opts.baseUrl.replace(/\/+$/, '') + '/decisions';
+	const path = (opts.path ?? '/systemone').replace(/^\/*/, '/');
+	const url = opts.baseUrl.replace(/\/+$/, '') + path;
 
 	return async (request) => {
 		if (!opts.apiKey) throw new JevError('JEV_API_KEY is not set.');

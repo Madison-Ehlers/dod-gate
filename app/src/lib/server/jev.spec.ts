@@ -12,14 +12,28 @@ const ok = () =>
 	});
 
 describe('createJevClient', () => {
-	it('posts to /decisions with the key', async () => {
+	it('posts to /systemone with the key', async () => {
 		const fetch = vi.fn(async () => ok());
 		const jev = createJevClient({ apiKey: 'k', baseUrl: 'https://jev.test/v1/', fetch });
 		expect((await jev(request)).answers.a.noul).toBe(0.9);
 		const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-		expect(url).toBe('https://jev.test/v1/decisions');
+		expect(url).toBe('https://jev.test/v1/systemone');
 		expect((init.headers as Record<string, string>).Authorization).toBe('Bearer k');
 		expect(JSON.parse(init.body as string)).toEqual(request);
+	});
+
+	it('posts to a configured path', async () => {
+		const fetch = vi.fn(async () => ok());
+		const jev = createJevClient({
+			apiKey: 'k',
+			baseUrl: 'https://jev.test/api/alpha',
+			path: 'decisions',
+			fetch
+		});
+		await jev(request);
+		expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe(
+			'https://jev.test/api/alpha/decisions'
+		);
 	});
 
 	it('retries 429 and honors Retry-After', async () => {

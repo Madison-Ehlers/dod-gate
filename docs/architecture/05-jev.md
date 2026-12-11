@@ -13,7 +13,11 @@ LLM opinion.
 
 ## Request
 
-`POST {JEV_BASE_URL}/decisions` with `Authorization: Bearer $JEV_API_KEY`
+`POST {JEV_BASE_URL}{JEV_PATH}` with `Authorization: Bearer $JEV_API_KEY`
+
+Direct TypeSafe is `https://api.typesafe.ai/v1/systemone` (probed 2026-12-11: `/v1/decisions` is a 404, `/v1/systemone`
+asks for a key). OpenRouter's is `https://openrouter.ai/api/alpha/decisions` with model `typesafe/jev-1.14`. The
+body shape below is from public docs and is confirmed only once `npm run jev:check` passes with a real key.
 
 ```json
 {
@@ -52,7 +56,8 @@ Response: `{ "model": "jev-1.14.0", "answers": { "<key>": { ... } }, "usage": { 
 | Env var | Default | |
 |---|---|---|
 | `JEV_API_KEY` | – | Required to score |
-| `JEV_BASE_URL` | `https://api.typesafe.ai/v1` | Point at a gateway (Vercel AI Gateway, AIML API) if we go through one |
+| `JEV_BASE_URL` | `https://api.typesafe.ai/v1` | Point at a gateway (OpenRouter, Vercel AI Gateway) if we go through one |
+| `JEV_PATH` | `/systemone` | `/decisions` for OpenRouter |
 | `JEV_MODEL` | `jev-1.14.0` | Default for new rubric versions; each version pins its own |
 
 ## Handling

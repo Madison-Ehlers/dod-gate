@@ -12,6 +12,11 @@ export const variables = defineEnvVars({
 		description: 'Base URL of the JEV decisions API.',
 		schema: optional('https://api.typesafe.ai/v1')
 	},
+	JEV_PATH: {
+		description:
+			'Path of the JEV endpoint under JEV_BASE_URL: /systemone for TypeSafe direct, /decisions for OpenRouter.',
+		schema: optional('/systemone')
+	},
 	JEV_MODEL: {
 		description: 'JEV release pinned by new rubric versions.',
 		schema: optional('jev-1.14.0')

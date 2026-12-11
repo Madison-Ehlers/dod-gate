@@ -52,6 +52,11 @@ export default defineConfig(
 		rules: { 'svelte/no-navigation-without-resolve': 'off' }
 	},
 	{
+		// plain Node scripts sit outside tsconfig
+		files: ['scripts/**/*.mjs'],
+		extends: [ts.configs.disableTypeChecked]
+	},
+	{
 		files: ['**/*.spec.ts'],
 		rules: { '@typescript-eslint/require-await': 'off' }
 	}
